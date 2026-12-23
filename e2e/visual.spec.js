@@ -28,8 +28,9 @@ import { settle, openMenu } from './helpers.js'
 // comparing a Windows baseline against a Linux render fails on text that
 // nothing has touched.
 //
-// So the suite runs wherever baselines exist and stands down where they do
-// not, rather than reporting a difference it cannot attribute to a change.
+// So the comparisons run wherever baselines exist and stand down where they do
+// not, rather than reporting a difference it cannot attribute to a change. The
+// checks that compare nothing, at the end of this file, run everywhere.
 // To add another platform, run `npm run e2e:visual:update` on it and commit
 // what appears in e2e/visual.spec.js-snapshots/.
 // ---------------------------------------------------------------------------
@@ -41,11 +42,13 @@ const SNAPSHOT_DIR = path.join(__dirname, 'visual.spec.js-snapshots')
 const hasBaselines = fs.existsSync(SNAPSHOT_DIR)
     && fs.readdirSync(SNAPSHOT_DIR).some(f => f.endsWith(`-${process.platform}.png`))
 
-test.skip(
-    !hasBaselines,
-    `No visual baselines for ${process.platform}. `
-    + `Generate them with "npm run e2e:visual:update" on this platform and commit them.`
-)
+function needsBaselines() {
+    test.skip(
+        !hasBaselines,
+        `No visual baselines for ${process.platform}. `
+        + `Generate them with "npm run e2e:visual:update" on this platform and commit them.`
+    )
+}
 
 // A fixed instant, so anything rendering a date or a relative time is stable.
 const FROZEN_TIME = new Date('2026-07-28T09:30:00Z')
@@ -75,6 +78,8 @@ const ROLE_ROUTES = [
 ]
 
 test.describe('full page', () => {
+    needsBaselines()
+
     for (const { path, name, role } of ROLE_ROUTES) {
         test(`${name} (${role})`, async ({ page, arka }) => {
             if (role === 'patient') await arka.signIn(PATIENT)
@@ -93,6 +98,8 @@ test.describe('full page', () => {
 })
 
 test.describe('components', () => {
+    needsBaselines()
+
     test('the navigation drawer', async ({ patientPage: page }) => {
         await page.goto('/patient')
         await settle(page)
@@ -138,6 +145,8 @@ test.describe('components', () => {
 })
 
 test.describe('responsive layout', () => {
+    needsBaselines()
+
     const SIZES = [
         { name: 'phone', width: 390, height: 844 },
         { name: 'tablet', width: 820, height: 1180 },

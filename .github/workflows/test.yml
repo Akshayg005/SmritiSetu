@@ -107,7 +107,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [navigation, forms, a11y, visual]
+        suite: [navigation, forms, pages, a11y, visual]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

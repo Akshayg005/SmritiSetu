@@ -34,6 +34,7 @@ npm run test:coverage
 npm run e2e               # the whole browser suite
 npm run e2e:navigation    # routes, redirects, link crawl
 npm run e2e:forms         # forms, uploads, every-button sweep
+npm run e2e:pages         # smoke test, caretaker dashboard, password reset
 npm run e2e:a11y          # axe-core
 npm run e2e:visual        # screenshot comparison
 npm run e2e:ui            # interactive runner

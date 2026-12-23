@@ -27,6 +27,7 @@
     "e2e:report": "playwright show-report",
     "e2e:navigation": "playwright test e2e/navigation.spec.js e2e/crawl.spec.js",
     "e2e:forms": "playwright test e2e/forms.spec.js e2e/uploads.spec.js e2e/interactions.spec.js",
+    "e2e:pages": "playwright test e2e/smoke.spec.js e2e/dashboard.spec.js e2e/forgotPassword.spec.js",
     "e2e:a11y": "playwright test e2e/a11y.spec.js",
     "e2e:visual": "playwright test e2e/visual.spec.js",
     "e2e:visual:update": "playwright test e2e/visual.spec.js --update-snapshots",
