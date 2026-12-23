@@ -8,6 +8,9 @@ import {
     Camera, Scan, Phone, AlertTriangle, CheckCircle, Pill, Check
 } from 'lucide-react'
 
+/** The longest a call for help waits for a location. */
+const LOCATION_WAIT_MS = 10_000
+
 function greeting(hour) {
     if (hour < 12) return 'Good morning'
     if (hour < 18) return 'Good afternoon'
@@ -83,8 +86,14 @@ function PatientHome() {
             if (navigator.geolocation) {
                 try {
                     const position = await new Promise((resolve, reject) => {
-                        navigator.geolocation.getCurrentPosition(resolve, reject, {
-                            timeout: 10000,
+                        // The browser's own timeout does not run while its
+                        // permission question is on screen, and an unanswered
+                        // question must not hold back a call for help.
+                        const giveUp = setTimeout(() => reject(new Error('Location took too long')), LOCATION_WAIT_MS)
+                        const settle = (finish) => (value) => { clearTimeout(giveUp); finish(value) }
+
+                        navigator.geolocation.getCurrentPosition(settle(resolve), settle(reject), {
+                            timeout: LOCATION_WAIT_MS,
                             enableHighAccuracy: true
                         })
                     })
@@ -132,6 +141,7 @@ function PatientHome() {
     const slots = schedule?.slots || []
     const dueNow = slots.filter(s => s.state === 'due')
     const takenToday = slots.filter(s => s.state === 'taken')
+    const missed = slots.filter(s => s.state === 'missed')
     const nextUp = slots.find(s => s.state === 'upcoming')
 
     return (
@@ -211,6 +221,19 @@ function PatientHome() {
                             })}
                         </div>
                     </section>
+                ) : missed.length > 0 ? (
+                    // Said before any reassurance: "you have taken your medicine"
+                    // is not true while an earlier dose is still unmarked.
+                    <p
+                        className="notice notice--warn"
+                        style={{ marginTop: 'var(--s8)', fontSize: 'var(--text-md)' }}
+                        role="status"
+                    >
+                        {missed.length === 1
+                            ? `Your medicine for ${spokenTime(missed[0].scheduled_time)} is not marked as taken.`
+                            : `${missed.length} of your medicines today are not marked as taken.`}
+                        {' '}If you are not sure, ask your caretaker before taking it.
+                    </p>
                 ) : takenToday.length > 0 ? (
                     // The single most valuable line on this screen: it answers
                     // "did I already take it?" without anyone having to remember.

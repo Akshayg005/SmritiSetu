@@ -18,10 +18,8 @@ const { requireRole } = require('../middleware/rbacMiddleware');
 const { validateBody, validateParams, validateQuery, schemas } = require('../middleware/validateInput');
 const { isAssignedCaretaker } = require('../middleware/authorization');
 const { dbFailure } = require('../utils/dbError');
+const { medicationReminderNote } = require('../utils/medicationReminders');
 const router = express.Router();
-
-/** Prefix used in `notes` to identify reminders auto-created from a medication. */
-const MED_REMINDER_TAG = '[Medication reminder]';
 
 /**
  * Build gentle, spoken-aloud wording for a medication reminder.
@@ -54,7 +52,7 @@ async function createMedicationReminders(supabaseAdmin, { medicationId, patientI
     const rows = times.map(t => ({
         patient_id: patientId,
         title: reminderTitle(name, dosage, instructions),
-        notes: `${MED_REMINDER_TAG} med:${medicationId}`,
+        notes: medicationReminderNote(medicationId),
         remind_date: today,
         remind_time: t,
         created_by: createdBy
@@ -70,20 +68,42 @@ async function createMedicationReminders(supabaseAdmin, { medicationId, patientI
 }
 
 /**
- * Remove all auto-generated reminders tied to a specific medication.
+ * Remove the reminders of one medication that have not been spoken yet.
  *
  * Uses the tagged `notes` field to scope the delete so manually-created
- * reminders are never touched.
+ * reminders are never touched. One that was already spoken stays, as the
+ * record of what the patient was told.
  */
-async function removeMedicationReminders(supabaseAdmin, medicationId) {
+async function removePendingReminders(supabaseAdmin, medicationId) {
     const { error } = await supabaseAdmin
         .from('reminders')
         .delete()
-        .like('notes', `${MED_REMINDER_TAG} med:${medicationId}%`);
+        .eq('notes', medicationReminderNote(medicationId))
+        .is('announced_at', null);
 
     if (error) {
         console.error('Auto-reminder cleanup failed (non-blocking):', error.message);
     }
+}
+
+/**
+ * The times of day this medication has already been announced today.
+ *
+ * Returns null when that cannot be read. The caller then schedules nothing:
+ * a missing nudge is safer than telling someone twice to take the same dose.
+ */
+async function announcedTimes(supabaseAdmin, medicationId) {
+    const { data, error } = await supabaseAdmin
+        .from('reminders')
+        .select('remind_time, announced_at')
+        .eq('notes', medicationReminderNote(medicationId))
+        .eq('remind_date', new Date().toISOString().slice(0, 10));
+
+    if (error) {
+        console.error('Auto-reminder lookup failed (non-blocking):', error.message);
+        return null;
+    }
+    return new Set((data || []).filter(r => r.announced_at).map(r => r.remind_time));
 }
 
 /** Resolve which patient this request is about, enforcing access. */
@@ -198,14 +218,17 @@ router.get('/schedule', validateQuery(schemas.scheduleQuery), async (req, res) =
 
         if (doseError) return dbFailure(res, doseError, req.path, req.requestId);
 
-        const today = new Date().toISOString().slice(0, 10);
+        // The earliest calendar date anywhere on Earth right now. Comparing with
+        // the server's own UTC date marked every evening dose west of Greenwich
+        // as missed, because UTC had already moved on to tomorrow.
+        const earliestToday = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
         const slots = buildSchedule(
             medications,
             doses || [],
             now ? toMinutes(now) : 24 * 60,
             // Trust the client's date unless it is clearly historical; a future
             // date is treated as today so pre-marking is never possible.
-            date >= today
+            date >= earliestToday
         );
 
         res.json({
@@ -407,17 +430,19 @@ router.put('/:id', requireRole('caretaker'), validateParams(schemas.uuidParam), 
 
         if (error) return dbFailure(res, error, req.path, req.requestId);
 
-        // Refresh spoken reminders: remove old ones and create new ones
-        // reflecting the updated name, dosage, instructions or times.
-        if (data.is_active) {
-            await removeMedicationReminders(supabaseAdmin, id);
+        // Refresh the reminders still to come, so they carry the updated name,
+        // dosage, instructions or times. A time already spoken today is left
+        // alone: fixing a typo must not announce the same dose again.
+        const spoken = data.is_active ? await announcedTimes(supabaseAdmin, id) : null;
+        await removePendingReminders(supabaseAdmin, id);
+        if (spoken) {
             await createMedicationReminders(supabaseAdmin, {
                 medicationId: id,
                 patientId: existing.patient_id,
                 name: data.name,
                 dosage: data.dosage,
                 instructions: data.instructions,
-                times: data.times,
+                times: (data.times || []).filter(t => !spoken.has(t)),
                 createdBy: user.id
             });
         }
@@ -460,7 +485,7 @@ router.delete('/:id', requireRole('caretaker'), validateParams(schemas.uuidParam
         if (error) return dbFailure(res, error, req.path, req.requestId);
 
         // Clean up any outstanding spoken reminders for this medication.
-        await removeMedicationReminders(supabaseAdmin, id);
+        await removePendingReminders(supabaseAdmin, id);
 
         res.json({ message: 'Medication stopped', code: 'DEACTIVATED' });
     } catch (err) {

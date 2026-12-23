@@ -24,14 +24,18 @@ const STATE_COPY = {
 function Medicines() {
     const [schedule, setSchedule] = useState(null)
     const [loading, setLoading] = useState(true)
+    const [failed, setFailed] = useState(false)
     const [recording, setRecording] = useState(null)
 
     const load = useCallback(async () => {
         try {
             setSchedule(await api.medications.schedule())
+            setFailed(false)
         } catch (err) {
+            // The last list stays on screen. Emptying it would tell someone they
+            // have no medicines because their connection dropped.
             console.error('Schedule load error:', err)
-            setSchedule({ slots: [] })
+            setFailed(true)
         } finally {
             setLoading(false)
         }
@@ -91,7 +95,20 @@ function Medicines() {
                     </p>
                 )}
 
-                {slots.length === 0 ? (
+                {failed && (
+                    <div className="notice notice--warn" role="alert" style={{ marginTop: 'var(--s6)', fontSize: 'var(--text-md)' }}>
+                        <p>
+                            {schedule
+                                ? 'We could not check for changes just now. This list may be out of date.'
+                                : 'We could not load your medicines just now. Please try again, or ask your caretaker.'}
+                        </p>
+                        <button onClick={load} className="btn btn--ghost" style={{ marginTop: 'var(--s4)' }}>
+                            Try again
+                        </button>
+                    </div>
+                )}
+
+                {!schedule ? null : slots.length === 0 ? (
                     <div className="empty">
                         <Pill size={30} className="muted" aria-hidden="true" />
                         <div>

@@ -25,6 +25,7 @@ const { requireRole } = require('../middleware/rbacMiddleware');
 const { validateBody, validateParams, validateQuery, schemas } = require('../middleware/validateInput');
 const { isAssignedCaretaker } = require('../middleware/authorization');
 const { dbFailure } = require('../utils/dbError');
+const { forClient } = require('../utils/medicationReminders');
 const router = express.Router();
 
 /**
@@ -137,7 +138,7 @@ router.get('/due', validateQuery(schemas.dueRemindersQuery), async (req, res) =>
 
         if (error) return dbFailure(res, error, req.path, req.requestId);
 
-        res.json({ reminders: data || [] });
+        res.json({ reminders: (data || []).map(forClient) });
     } catch (err) {
         console.error('Due reminders error:', err);
         res.status(500).json({ error: 'Failed to load reminders', code: 'INTERNAL_ERROR' });
@@ -178,7 +179,7 @@ router.get('/', validateQuery(schemas.reminderListQuery), async (req, res) => {
 
         if (error) return dbFailure(res, error, req.path, req.requestId);
 
-        res.json({ reminders: data || [] });
+        res.json({ reminders: (data || []).map(forClient) });
     } catch (err) {
         console.error('List reminders error:', err);
         res.status(500).json({ error: 'Failed to load reminders', code: 'INTERNAL_ERROR' });
@@ -213,7 +214,7 @@ router.post('/', requireRole('caretaker'), validateBody(schemas.createReminder),
 
         if (error) return dbFailure(res, error, req.path, req.requestId);
 
-        res.status(201).json({ reminder: data });
+        res.status(201).json({ reminder: forClient(data) });
     } catch (err) {
         console.error('Create reminder error:', err);
         res.status(500).json({ error: 'Failed to save the reminder', code: 'INTERNAL_ERROR' });
@@ -255,7 +256,7 @@ router.patch('/:id', requireRole('caretaker'), validateParams(schemas.uuidParam)
 
         if (error) return dbFailure(res, error, req.path, req.requestId);
 
-        res.json({ reminder: data });
+        res.json({ reminder: forClient(data) });
     } catch (err) {
         console.error('Update reminder error:', err);
         res.status(500).json({ error: 'Failed to update the reminder', code: 'INTERNAL_ERROR' });
@@ -303,7 +304,7 @@ router.post('/:id/announced', validateParams(schemas.uuidParam), async (req, res
         if (!reminder) return;
 
         if (reminder.announced_at) {
-            return res.json({ reminder, already_announced: true });
+            return res.json({ reminder: forClient(reminder), already_announced: true });
         }
 
         const { data, error } = await supabaseAdmin
@@ -317,7 +318,7 @@ router.post('/:id/announced', validateParams(schemas.uuidParam), async (req, res
         if (error) return dbFailure(res, error, req.path, req.requestId);
 
         // Null means another device won the race, which is a success here.
-        res.json({ reminder: data || reminder, already_announced: !data });
+        res.json({ reminder: forClient(data || reminder), already_announced: !data });
     } catch (err) {
         console.error('Announce reminder error:', err);
         res.status(500).json({ error: 'Failed to record the announcement', code: 'INTERNAL_ERROR' });
@@ -336,7 +337,7 @@ router.post('/:id/acknowledge', validateParams(schemas.uuidParam), async (req, r
         if (!reminder) return;
 
         if (reminder.acknowledged_at) {
-            return res.json({ reminder, already_acknowledged: true });
+            return res.json({ reminder: forClient(reminder), already_acknowledged: true });
         }
 
         const now = new Date().toISOString();
@@ -355,7 +356,7 @@ router.post('/:id/acknowledge', validateParams(schemas.uuidParam), async (req, r
 
         if (error) return dbFailure(res, error, req.path, req.requestId);
 
-        res.json({ reminder: data });
+        res.json({ reminder: forClient(data) });
     } catch (err) {
         console.error('Acknowledge reminder error:', err);
         res.status(500).json({ error: 'Failed to record that', code: 'INTERNAL_ERROR' });
