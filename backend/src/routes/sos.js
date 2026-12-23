@@ -7,7 +7,7 @@ const router = express.Router();
 
 // Idempotency window: ignore duplicate SOS from same patient within 30 seconds
 const IDEMPOTENCY_WINDOW_MS = 30 * 1000;
-const recentAlerts = new Map(); // patientId -> timestamp
+const recentAlerts = new Map(); // patientId -> { at, delivered, emergencyContact }
 
 /**
  * POST /api/sos
@@ -20,10 +20,17 @@ router.post('/', requireRole('patient'), validateBody(schemas.createSOS), async 
         const { location, message } = req.body;
 
         // Idempotency check — prevent rapid duplicate taps
+        //
+        // A repeat has to be as honest as the alert it repeats. If nobody was
+        // assigned to receive the first one, nobody is on the way now either.
         const lastAlert = recentAlerts.get(user.id);
-        if (lastAlert && (Date.now() - lastAlert) < IDEMPOTENCY_WINDOW_MS) {
+        if (lastAlert && (Date.now() - lastAlert.at) < IDEMPOTENCY_WINDOW_MS) {
             return res.status(200).json({
-                message: 'Your SOS alert has already been sent. Help is on the way.',
+                message: lastAlert.delivered
+                    ? 'Your SOS alert has already been sent. Help is on the way.'
+                    : 'Your alert has already been recorded, but nobody is assigned to look after you yet. Please call someone directly.',
+                delivered: lastAlert.delivered,
+                emergency_contact: lastAlert.emergencyContact,
                 code: 'ALREADY_SENT',
                 duplicate: true
             });
@@ -53,6 +60,7 @@ router.post('/', requireRole('patient'), validateBody(schemas.createSOS), async 
             .eq('patient_id', user.id);
 
         const hasCaretaker = (caretakerCount || 0) > 0;
+        const emergencyContact = hasCaretaker ? null : (profile?.emergency_contact || null);
 
         // Persist the alert
         const insertData = {
@@ -77,13 +85,13 @@ router.post('/', requireRole('patient'), validateBody(schemas.createSOS), async 
         }
 
         // Mark this alert for idempotency
-        recentAlerts.set(user.id, Date.now());
+        recentAlerts.set(user.id, { at: Date.now(), delivered: hasCaretaker, emergencyContact });
 
         // Cleanup old entries periodically
         if (recentAlerts.size > 1000) {
             const now = Date.now();
             for (const [key, val] of recentAlerts) {
-                if (now - val > IDEMPOTENCY_WINDOW_MS * 2) {
+                if (now - val.at > IDEMPOTENCY_WINDOW_MS * 2) {
                     recentAlerts.delete(key);
                 }
             }
@@ -115,7 +123,7 @@ router.post('/', requireRole('patient'), validateBody(schemas.createSOS), async 
                 ? 'SOS alert sent. Your caretaker has been notified.'
                 : 'Your alert has been recorded, but nobody is assigned to look after you yet. Please call someone directly.',
             delivered: hasCaretaker,
-            emergency_contact: hasCaretaker ? null : (profile?.emergency_contact || null),
+            emergency_contact: emergencyContact,
             alert: data,
             code: hasCaretaker ? 'SOS_SENT' : 'SOS_NO_CARETAKER'
         });
