@@ -399,14 +399,6 @@ function scanConfiguration() {
         const content = readFileSync(envFile, 'utf8')
         const where = relative(ROOT, envFile)
 
-        const inviteCode = content.match(/^CARETAKER_INVITE_CODE\s*=\s*(.*)$/m)
-        if (inviteCode && inviteCode[1].trim().length > 0 && inviteCode[1].trim().length < 16) {
-            record('high', 'config', `${where}: CARETAKER_INVITE_CODE is short enough to guess`)
-        }
-        if (inviteCode && inviteCode[1].trim().length === 0) {
-            record('moderate', 'config', `${where}: CARETAKER_INVITE_CODE is empty — every caretaker signup will 403`)
-        }
-
         const mlToken = content.match(/^ML_SERVICE_TOKEN\s*=\s*(.*)$/m)
         if (mlToken && mlToken[1].trim().length === 0) {
             record(

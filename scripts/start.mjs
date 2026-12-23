@@ -199,7 +199,7 @@ console.log(`${DIM}${ROOT}${RST}\n`);
 step('checking prerequisites');
 
 const nodeMajor = Number(process.versions.node.split('.')[0]);
-if (nodeMajor < 18) die(`Node 18+ required (running ${process.version})`);
+if (nodeMajor < 22) die(`Node 22+ required (running ${process.version})`);
 ok(`node ${process.version}`);
 
 if (!which('npm')) die('npm not found (it ships with Node.js)');
@@ -236,11 +236,6 @@ for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_K
 for (const key of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']) {
     const v = envValue(feEnv, key);
     if (!v || v.includes('your-')) { warn(`frontend/.env: ${key} is not set`); incomplete = true; }
-}
-
-if (!envValue(beEnv, 'CARETAKER_INVITE_CODE')) {
-    warn('CARETAKER_INVITE_CODE is not set — every caretaker signup will be rejected');
-    note('generate one: node -e "console.log(require(\'crypto\').randomBytes(24).toString(\'hex\'))"');
 }
 
 const beToken = envValue(beEnv, 'ML_SERVICE_TOKEN');

@@ -11,7 +11,7 @@ a time in plain words. The caretaker's screen holds everything else.
 
 `Face recognition` · `Voice memories` · `Medication safety` · `One-tap calling` · `Safe zones` · `Instant SOS`
 
-**911 tests plus 545 browser checks** · **WCAG AA throughout** · **Row-level security on every table** · **One command to run**
+**934 tests plus 545 browser checks** · **WCAG AA throughout** · **Row-level security on every table** · **One command to run**
 
 </div>
 
@@ -125,7 +125,7 @@ emergency contact instead of claiming help is coming.
 | **Voice navigation** | Patients can speak commands like *"call someone"*, *"my medicines"*, or *"go home"* to navigate the app instantly. This relies on natural language intents rather than making them search for buttons. |
 | **One-tap calling** | The call list is faces. Tap a person, the phone dials. Emergency contacts pin to the top, and the order never shifts, because people navigate by position once they learn it. |
 | **Object recognition** | YOLOv8 names everyday objects aloud through the Web Speech API, using the caretaker's own wording for that patient's belongings. |
-| **SOS** | One button shares location and alerts the caretaker over Supabase Realtime — browser notification, sound, in-app toast. Works when location is denied. Tells the truth when nobody is assigned. |
+| **SOS** | One button shares location and alerts the patient's own caretakers over Supabase Realtime — browser notification, sound, in-app toast. Works when location is denied. Tells the truth when nobody is assigned. |
 | **Safe-zone check-in** | Location is reported quietly while the home screen is open. The patient is never shown a "geofence status"; the caretaker is the one who acts. |
 | **Calm interface** | 88px main buttons, one decision per screen, plain words. The home screen names the day. Nothing blinks or counts down. |
 
@@ -147,7 +147,8 @@ emergency contact instead of claiming help is coming.
 
 ### Identity
 
-Every account carries a short, speakable code, such as **`ARKA-P-K7M2QX`**.
+Every account carries a short, speakable code, such as **`ARKA-P-K7M2QX`**:
+`P` for a patient, `C` for a caretaker.
 
 UUIDs cannot be read down a phone line, and two patients named "Margaret" are
 indistinguishable in a list. The alphabet deliberately omits **I, O, 0 and 1** —
@@ -207,7 +208,7 @@ backend, so the inference tier holds no credentials and no patient data.
 | Database | Supabase — PostgreSQL + pgvector |
 | Auth | Supabase Auth (JWT) |
 | Storage | Supabase Storage, private buckets |
-| Realtime | Supabase Realtime broadcast |
+| Realtime | Supabase Realtime, row changes filtered by access rules |
 
 ---
 
@@ -261,7 +262,7 @@ motor control.
 1. Create a project at [supabase.com](https://supabase.com).
 2. **Database → Extensions** — enable `vector`.
 3. **SQL Editor** — run each file in `supabase/migrations/` once, in numerical
-   order, from `001` to `019`. The numbering skips `014`.
+   order, from `001` to `020`. The numbering skips `014`.
 4. **Storage** — create two **private** buckets: `faces` and `voices`.
 5. **Settings → API** — copy the project URL, anon key and service-role key.
 6. **Authentication → URL Configuration** — set **Site URL** to
@@ -277,9 +278,10 @@ motor control.
 > `backend/.env`), but Supabase only honours redirect targets on that allow-list.
 > When you deploy, set both to your real domain.
 
-> **Migrations 007 and 009 are security-relevant.** 007 stops `role` being read
-> from client-controlled signup metadata; 009 extends the same guard to the
-> public identifier and care relationship. Do not skip them.
+> **Migrations 007, 009 and 020 are security-relevant.** 007 stops `role` being
+> read from client-controlled signup metadata; 009 extends the same guard to the
+> public identifier; 020 makes care links read-only to signed-in users. Do not
+> skip them.
 
 ### Schema
 
@@ -362,7 +364,7 @@ motor control.
 npm test
 ```
 
-911 tests: 579 backend, 231 frontend and 101 on the inference service. Another
+934 tests: 590 backend, 243 frontend and 101 on the inference service. Another
 545 checks drive a real browser at desktop and phone sizes, covering navigation,
 forms, pages and accessibility. All of them run on every push to `main`.
 
@@ -417,7 +419,7 @@ SmritiSetu/
 │   │   ├── middleware/   # auth, RBAC, authorization, validation, logging
 │   │   ├── services/     # supabase, ml client, avatars, care links
 │   │   └── utils/        # error handling, access log
-│   ├── __tests__/        # 579 tests
+│   ├── __tests__/        # 590 tests
 │   └── loadtest/         # load and stress tests
 ├── ml-service/app/       # FastAPI inference
 ├── e2e/                  # browser tests
@@ -427,7 +429,7 @@ SmritiSetu/
 ├── scripts/start.mjs     # cross-platform launcher (npm start)
 ├── start.cmd             # Windows entry point
 ├── start.sh              # macOS / Linux / WSL entry point
-└── supabase/migrations/  # 001 → 019
+└── supabase/migrations/  # 001 → 020
 ```
 
 ---

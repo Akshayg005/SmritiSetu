@@ -11,7 +11,7 @@ where node >nul 2>nul
 if errorlevel 1 (
     echo.
     echo   Node.js was not found on your PATH.
-    echo   Install Node 18 or newer from https://nodejs.org and run this again.
+    echo   Install Node 22 or newer from https://nodejs.org and run this again.
     echo.
     pause
     exit /b 1

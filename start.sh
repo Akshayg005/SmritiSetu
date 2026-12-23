@@ -18,7 +18,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 if ! command -v node >/dev/null 2>&1; then
   echo ""
   echo "  Node.js was not found on your PATH."
-  echo "  Install Node 18 or newer from https://nodejs.org and run this again."
+  echo "  Install Node 22 or newer from https://nodejs.org and run this again."
   echo ""
   exit 1
 fi

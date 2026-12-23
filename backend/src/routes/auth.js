@@ -25,11 +25,6 @@ const PUBLIC_APP_URL = (
     (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',')[0]
 ).trim().replace(/\/+$/, '');
 
-function hasValidCaretakerCode(code) {
-    // Deprecated: We now validate Patient IDs against the database instead.
-    return false;
-}
-
 /**
  * POST /api/auth/check-face
  * Unauthenticated endpoint to validate that a photo contains a face during signup.
@@ -185,7 +180,7 @@ router.post('/signup', validateBody(schemas.signup), async (req, res) => {
         }
 
         // The on_auth_user_created trigger already inserted a 'patient' profile.
-        // Only the role needs elevating, and only for a verified invite code —
+        // Only the role needs elevating, and only for a verified patient ID —
         // an update keyed on the fresh user id can never touch another account.
         // Photo first: a profile row pointing at a file that failed to upload
         // is worse than a signup that stops here and can be retried.

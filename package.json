@@ -5,7 +5,7 @@
   "description": "SmritiSetu — a memory-care companion for people living with Alzheimer's and the people who care for them",
   "license": "MIT",
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "scripts": {
     "start": "node scripts/start.mjs",

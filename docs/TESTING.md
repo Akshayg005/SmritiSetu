@@ -163,8 +163,8 @@ fine motor control.
 3. **Env hygiene** — `.env` ignored and untracked, and `.env.example` carrying
    placeholders rather than real values.
 4. **Configuration** — helmet installed, rate limiting present, body size
-   capped, CORS not wildcarded alongside credentials, and the two shared secrets
-   (`CARETAKER_INVITE_CODE`, `ML_SERVICE_TOKEN`) actually set and long enough.
+   capped, CORS not wildcarded alongside credentials, and `ML_SERVICE_TOKEN`
+   actually set.
 
 HTTP-layer posture — headers, CORS rejection, error-body leakage, auth bypass
 attempts, injection-shaped input — is asserted in
