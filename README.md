@@ -198,7 +198,7 @@ backend, so the inference tier holds no credentials and no patient data.
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | React 18, Vite 5, React Router 6 |
+| Frontend | React 18, Vite 5, React Router 7 |
 | Backend | Node.js 18+, Express 4, Zod |
 | ML | FastAPI, DeepFace (ArcFace), YOLOv8 |
 | Database | Supabase — PostgreSQL + pgvector |
