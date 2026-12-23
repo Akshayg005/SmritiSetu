@@ -119,8 +119,11 @@ jobs:
           npm ci
           npm ci --prefix frontend
 
+      # Not --with-deps: this image already has the libraries Chromium needs.
+      # All it added was fonts that no test depends on, from a server
+      # that sometimes took five minutes to send them.
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Run ${{ matrix.suite }}
         run: npm run e2e:${{ matrix.suite }}
