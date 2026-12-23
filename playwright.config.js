@@ -12,6 +12,15 @@ import { defineConfig, devices } from '@playwright/test'
 const PORT = 4173
 const BASE_URL = `http://127.0.0.1:${PORT}`
 
+// Camera and microphone are core features here; a fake device lets the capture
+// flows run unattended, on machines that have neither.
+const FAKE_MEDIA = {
+    args: [
+        '--use-fake-ui-for-media-stream',
+        '--use-fake-device-for-media-stream'
+    ]
+}
+
 export default defineConfig({
     testDir: './e2e',
     // A hung page should fail the test, not the whole run's time budget.
@@ -55,21 +64,14 @@ export default defineConfig({
             name: 'chromium',
             use: {
                 ...devices['Desktop Chrome'],
-                launchOptions: {
-                    args: [
-                        // Camera and microphone are core features here; a fake
-                        // device lets the capture flows run unattended.
-                        '--use-fake-ui-for-media-stream',
-                        '--use-fake-device-for-media-stream'
-                    ]
-                }
+                launchOptions: FAKE_MEDIA
             }
         },
         {
             // A patient using SmritiSetu is far more likely to be on a phone than a
             // laptop, so the mobile layout is a first-class target.
             name: 'mobile-chrome',
-            use: { ...devices['Pixel 7'] },
+            use: { ...devices['Pixel 7'], launchOptions: FAKE_MEDIA },
             testIgnore: /visual\.spec\.js/
         }
     ],

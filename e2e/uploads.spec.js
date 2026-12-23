@@ -254,6 +254,7 @@ test.describe('enrolling a face for a person', () => {
         await page.getByRole('button', { name: /add (a )?person|new person/i }).first().click()
         const dialog = page.getByRole('dialog').first()
         await dialog.getByLabel(/name/i).first().fill('Margaret Hale')
+        await dialog.getByLabel(/relationship/i).selectOption({ label: 'Neighbour' })
 
         const fileInput = dialog.locator('input[type="file"]').first()
         if (await fileInput.count() === 0) {

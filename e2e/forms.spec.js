@@ -227,7 +227,7 @@ test.describe('adding a medication', () => {
         await dialog.getByLabel(/name/i).first().fill('Donepezil')
         await dialog.getByLabel(/dose/i).fill('1 tablet, 10mg')
         // A time must be selected — the form now requires at least one
-        await dialog.getByRole('button', { name: /08:00/i }).click()
+        await dialog.getByRole('button', { name: '8:00am' }).click()
         await dialog.getByRole('button', { name: /save|add|create/i }).last().click()
 
         await expect.poll(() => arka.callsTo('POST /api/medications').length).toBeGreaterThan(0)

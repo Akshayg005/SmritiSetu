@@ -6,17 +6,26 @@ import ActionButton from '../ActionButton'
 
 /**
  * ActionButton's try/finally re-throws the onClick error on purpose (the caller
- * owns reporting). In a real app a parent error boundary or .catch() handles it;
- * in tests the rejection is "unhandled" and Vitest counts it against the run.
- * This helper silences rejections with the expected message for the duration of
- * one test.
+ * owns reporting). Nothing awaits the click in these tests, so the rejection is
+ * "unhandled" and Vitest fails the run even though every test passed.
+ *
+ * It has to be caught on the process: jsdom never fires `unhandledrejection` on
+ * window. Only the expected message is silenced, and only for one test.
  */
 function suppressRejection(message) {
-    const handler = (e) => {
-        if (e?.reason?.message === message) e.preventDefault()
+    const listeners = process.listeners('unhandledRejection')
+    const handler = (err, promise) => {
+        if (err?.message !== message) listeners.forEach(fn => fn(err, promise))
     }
-    window.addEventListener('unhandledrejection', handler)
-    return () => window.removeEventListener('unhandledrejection', handler)
+    process.removeAllListeners('unhandledRejection')
+    process.on('unhandledRejection', handler)
+
+    return async () => {
+        // The rejection surfaces just after the click that caused it.
+        await new Promise(resolve => setTimeout(resolve))
+        process.off('unhandledRejection', handler)
+        listeners.forEach(fn => process.on('unhandledRejection', fn))
+    }
 }
 
 /**
@@ -166,7 +175,7 @@ describe('once the action finishes', () => {
 
         await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
         expect(screen.getByText('Delete')).toBeVisible()
-        cleanup()
+        await cleanup()
     })
 
     it('can be pressed again after a failure', async () => {
@@ -180,7 +189,7 @@ describe('once the action finishes', () => {
         await user.click(screen.getByRole('button'))
 
         expect(onClick).toHaveBeenCalledTimes(2)
-        cleanup()
+        await cleanup()
     })
 
     it('does not swallow the error from the caller', async () => {
@@ -269,7 +278,7 @@ describe('edge cases', () => {
 
             await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
             expect(screen.getByRole('button')).not.toHaveAttribute('aria-busy')
-            cleanup()
+            await cleanup()
         })
 
         it('can be pressed again afterwards', async () => {

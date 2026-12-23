@@ -56,6 +56,9 @@ export async function navigateVia(page, label, expectedUrl) {
     const drawer = await openMenu(page)
     await drawer.getByRole('link', { name: label, exact: false }).first().click()
     await expect(page).toHaveURL(expectedUrl)
+    // The new route closes the drawer. Until it has, the next openMenu() would
+    // be handed this one just before it disappears.
+    await expect(drawer).toBeHidden()
     await settle(page)
 }
 
