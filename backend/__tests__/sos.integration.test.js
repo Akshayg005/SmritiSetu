@@ -18,7 +18,7 @@ const app = require('../src/server');
 const CONTACT = '+44 7700 900123';
 
 let now = Date.now();
-let broadcast;
+let channel;
 let patientToken;
 let unassignedToken;
 
@@ -32,9 +32,8 @@ beforeEach(() => {
     seed.profiles.find(p => p.id === fixtures.UNASSIGNED_PATIENT_ID).emergency_contact = CONTACT;
     mockHarness.reset(seed);
 
-    broadcast = jest.fn(async () => 'ok');
-    mockHarness.supabaseAdmin.channel = () => ({ send: broadcast });
-    mockHarness.supabaseAdmin.removeChannel = () => {};
+    channel = jest.fn();
+    mockHarness.supabaseAdmin.channel = channel;
 
     patientToken = mockHarness.authenticate(fixtures.patient);
     unassignedToken = mockHarness.authenticate(fixtures.unassignedPatient);
@@ -91,7 +90,6 @@ describe('POST /api/sos repeated within 30 seconds', () => {
         });
         // One emergency, one alert, however often the button is pressed.
         expect(mockHarness.rows('sos_alerts')).toHaveLength(1);
-        expect(broadcast).toHaveBeenCalledTimes(1);
     });
 
     it('raises a new alert once the 30 seconds are over', async () => {
@@ -103,6 +101,48 @@ describe('POST /api/sos repeated within 30 seconds', () => {
         expect(again.status).toBe(201);
         expect(again.body.code).toBe('SOS_SENT');
         expect(mockHarness.rows('sos_alerts')).toHaveLength(2);
-        expect(broadcast).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('who an alert reaches', () => {
+    // The saved row is what Realtime delivers, under the table's access rules.
+    // Nothing about the patient may go out on a channel anyone can join.
+    it('sends nothing over a shared channel', async () => {
+        const res = await press(patientToken);
+
+        expect(res.body.code).toBe('SOS_SENT');
+        expect(mockHarness.rows('sos_alerts')).toHaveLength(1);
+        expect(channel).not.toHaveBeenCalled();
+    });
+});
+
+describe('the caretaker side of an emergency', () => {
+    let caretakerToken;
+    beforeEach(() => { caretakerToken = mockHarness.authenticate(fixtures.caretaker); });
+
+    const as = (method, path) => request(app)[method](path).set('Authorization', `Bearer ${caretakerToken}`);
+
+    it('keeps an acknowledged alert on the open list until it is resolved', async () => {
+        await press(patientToken);
+        const [{ id }] = mockHarness.rows('sos_alerts');
+        const open = async () => (await as('get', '/api/sos?resolved=false')).body.alerts.map(a => a.status);
+
+        expect(await open()).toEqual(['active']);
+        await as('patch', `/api/sos/${id}/acknowledge`);
+        expect(await open()).toEqual(['acknowledged']);
+        await as('patch', `/api/sos/${id}/resolve`);
+        expect(await open()).toEqual([]);
+    });
+
+    it('is not held to the three-a-minute limit on raising alerts', async () => {
+        const statuses = [];
+        for (let i = 0; i < 6; i++) statuses.push((await as('get', '/api/sos')).status);
+        expect(statuses).toEqual(Array(6).fill(200));
+    });
+
+    it('still limits how often an alert can be raised', async () => {
+        const statuses = [];
+        for (let i = 0; i < 4; i++) statuses.push((await press(patientToken)).status);
+        expect(statuses).toEqual([201, 200, 200, 429]);
     });
 });

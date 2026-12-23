@@ -3,14 +3,15 @@ import { useAuth } from './useAuth'
 
 /**
  * Custom hook for real-time SOS alert notifications.
- * Caretakers subscribe to Supabase Realtime channel for instant SOS alerts.
+ * Caretakers subscribe to new rows in sos_alerts through Supabase Realtime.
  * Includes browser notification support and audio alerts.
+ *
+ * `patientName(patientId)` supplies the name to show: a row carries only the id.
  */
-export function useRealtimeSOS({ onNewAlert, enabled = true } = {}) {
+export function useRealtimeSOS({ onNewAlert, patientName, enabled = true } = {}) {
     const { supabase, user, profile } = useAuth()
     const [alerts, setAlerts] = useState([])
     const [connected, setConnected] = useState(false)
-    const channelRef = useRef(null)
     const audioRef = useRef(null)
 
     // Request notification permission on mount
@@ -61,40 +62,28 @@ export function useRealtimeSOS({ onNewAlert, enabled = true } = {}) {
         }
     }, [])
 
-    // Subscribe to Realtime SOS broadcasts
+    // Kept in refs so that a patient list arriving late, or a parent that
+    // re-renders, does not tear the subscription down and set it up again.
+    const nameOfRef = useRef(patientName)
+    const onNewAlertRef = useRef(onNewAlert)
     useEffect(() => {
-        if (!enabled || !supabase || !user || profile?.role !== 'caretaker') {
+        nameOfRef.current = patientName
+        onNewAlertRef.current = onNewAlert
+    }, [patientName, onNewAlert])
+
+    const userId = user?.id
+    const isCaretaker = profile?.role === 'caretaker'
+
+    // New rows in sos_alerts. Realtime applies the table's access rules to each
+    // subscriber, so a caretaker hears about their own patients and no one else.
+    useEffect(() => {
+        if (!enabled || !supabase || !userId || !isCaretaker) {
             return
         }
 
-        // Subscribe to broadcast channel
+        const seen = new Set()
+
         const channel = supabase
-            .channel('sos-alerts')
-            .on('broadcast', { event: 'new-sos' }, (payload) => {
-                const alert = payload.payload
-
-                // Add to local alerts list
-                setAlerts(prev => [alert, ...prev])
-
-                // Show browser notification
-                showBrowserNotification(alert)
-
-                // Play alert sound
-                playAlertSound()
-
-                // Call external handler
-                if (onNewAlert) {
-                    onNewAlert(alert)
-                }
-            })
-            .subscribe((status) => {
-                setConnected(status === 'SUBSCRIBED')
-            })
-
-        channelRef.current = channel
-
-        // Also subscribe to DB changes on sos_alerts table for persistence
-        const dbChannel = supabase
             .channel('sos-db-changes')
             .on(
                 'postgres_changes',
@@ -104,24 +93,31 @@ export function useRealtimeSOS({ onNewAlert, enabled = true } = {}) {
                     table: 'sos_alerts'
                 },
                 (payload) => {
-                    const newAlert = payload.new
-                    // Only add if we don't already have it from broadcast
-                    setAlerts(prev => {
-                        if (prev.some(a => a.alert_id === newAlert.id || a.id === newAlert.id)) {
-                            return prev
-                        }
-                        return [{ ...newAlert, alert_id: newAlert.id }, ...prev]
-                    })
+                    const row = payload.new
+                    if (seen.has(row.id)) return
+                    seen.add(row.id)
+
+                    const alert = {
+                        ...row,
+                        alert_id: row.id,
+                        patient_name: nameOfRef.current?.(row.patient_id) || null
+                    }
+
+                    setAlerts(prev => [alert, ...prev])
+                    showBrowserNotification(alert)
+                    playAlertSound()
+                    onNewAlertRef.current?.(alert)
                 }
             )
-            .subscribe()
+            .subscribe((status) => {
+                setConnected(status === 'SUBSCRIBED')
+            })
 
         return () => {
             supabase.removeChannel(channel)
-            supabase.removeChannel(dbChannel)
             setConnected(false)
         }
-    }, [enabled, supabase, user, profile?.role, onNewAlert, showBrowserNotification, playAlertSound])
+    }, [enabled, supabase, userId, isCaretaker, showBrowserNotification, playAlertSound])
 
     const clearAlert = useCallback((alertId) => {
         setAlerts(prev => prev.filter(a => (a.alert_id || a.id) !== alertId))

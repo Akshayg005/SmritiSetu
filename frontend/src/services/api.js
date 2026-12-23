@@ -235,6 +235,9 @@ export const api = {
             return request(`/api/sos${params}`);
         },
 
+        /** Everything not resolved yet, whether or not someone is on it. */
+        open: () => request('/api/sos?resolved=false'),
+
         acknowledge: (alertId) =>
             request(`/api/sos/${alertId}/acknowledge`, { method: 'PATCH' }),
 

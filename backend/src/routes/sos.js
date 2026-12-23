@@ -12,7 +12,8 @@ const recentAlerts = new Map(); // patientId -> { at, delivered, emergencyContac
 /**
  * POST /api/sos
  * Patient sends an SOS alert.
- * Persists to DB and broadcasts via Supabase Realtime to linked caretaker(s).
+ * The saved row is the alert: Supabase Realtime delivers it to the caretakers
+ * whose access rules allow them to read it, and to nobody else.
  */
 router.post('/', requireRole('patient'), validateBody(schemas.createSOS), async (req, res) => {
     try {
@@ -95,27 +96,6 @@ router.post('/', requireRole('patient'), validateBody(schemas.createSOS), async 
                     recentAlerts.delete(key);
                 }
             }
-        }
-
-        // Broadcast via Supabase Realtime channel for instant caretaker notification
-        try {
-            const channel = supabaseAdmin.channel('sos-alerts');
-            await channel.send({
-                type: 'broadcast',
-                event: 'new-sos',
-                payload: {
-                    alert_id: data.id,
-                    patient_id: user.id,
-                    patient_name: data.patient?.full_name || 'Patient',
-                    location: location || null,
-                    message: insertData.message,
-                    created_at: data.created_at
-                }
-            });
-            supabaseAdmin.removeChannel(channel);
-        } catch (realtimeErr) {
-            // Non-fatal — alert is already persisted
-            console.error('Realtime broadcast failed (alert still saved):', realtimeErr.message);
         }
 
         res.status(201).json({

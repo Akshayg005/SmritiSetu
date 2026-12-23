@@ -32,7 +32,7 @@ function CaretakerDashboard() {
 
     const loadAlerts = useCallback(async () => {
         try {
-            const res = await api.sos.list('active')
+            const res = await api.sos.open()
             setAlerts(res.alerts || [])
         } catch (err) {
             console.error('Alert refresh error:', err)
@@ -42,6 +42,10 @@ function CaretakerDashboard() {
     // Real-time SOS subscription
     const { connected: sosConnected } = useRealtimeSOS({
         enabled: true,
+        patientName: useCallback(
+            (id) => patients.find(p => p.id === id)?.full_name,
+            [patients]
+        ),
         onNewAlert: useCallback((alert) => {
             setRealtimeToast({
                 name: alert.patient_name || 'A patient',
@@ -59,7 +63,7 @@ function CaretakerDashboard() {
     const loadDashboardData = async () => {
         try {
             const [alertsRes, patientsRes] = await Promise.all([
-                api.sos.list('active'),
+                api.sos.open(),
                 api.patients.list()
             ])
 

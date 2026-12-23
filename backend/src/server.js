@@ -148,7 +148,9 @@ app.use('/api/auth/reset-password', authLimiter);
 // thing this backend can be made to do.
 app.use('/api/recognize', mlLimiter);
 app.use('/api/ml', mlLimiter);
-app.use('/api/sos', sosLimiter);
+// Raising an alert only. Reading and closing alerts are the caretaker's side of
+// the same emergency and must not run out after three requests.
+app.post('/api/sos', sosLimiter);
 
 // ============================================================
 // Routes
@@ -251,15 +253,6 @@ app.use((err, req, res, next) => {
  */
 function checkConfig() {
     const isProduction = process.env.NODE_ENV === 'production';
-
-    if (!process.env.CARETAKER_INVITE_CODE) {
-        console.warn(
-            'WARNING: CARETAKER_INVITE_CODE is not set — every caretaker signup ' +
-            'will be rejected with 403. Set it to a long random secret in .env.'
-        );
-    } else if (process.env.CARETAKER_INVITE_CODE.length < 16) {
-        console.warn('WARNING: CARETAKER_INVITE_CODE is short enough to guess. Use 32+ random characters.');
-    }
 
     if (!process.env.ML_SERVICE_TOKEN) {
         console.warn(
